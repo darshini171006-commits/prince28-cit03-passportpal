@@ -3,11 +3,12 @@
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
 from passportpal.config import Settings
+from passportpal.db.url import to_asyncpg_url
 
 
 def make_engine(settings: Settings) -> AsyncEngine:
     return create_async_engine(
-        settings.database_url,
+        to_asyncpg_url(settings.database_url),
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
         pool_pre_ping=True,

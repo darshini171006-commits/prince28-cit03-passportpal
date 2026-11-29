@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import secrets
 from collections.abc import AsyncIterator
 from typing import Annotated
@@ -16,6 +17,8 @@ from passportpal.db.llm_calls import UsageRepository
 from passportpal.db.repository import DocumentRepository
 from passportpal.llm.gateway import LLMGateway
 from passportpal.workers.queue import Queue
+
+logger = logging.getLogger("passportpal")
 
 
 def get_app_settings(request: Request) -> Settings:
@@ -36,9 +39,13 @@ async def check_db(request: Request) -> bool:
     """Can we run SELECT 1 within 2 seconds?"""
     try:
         async with request.app.state.engine.connect() as conn:
-            await asyncio.wait_for(conn.execute(text("SELECT 1")), timeout=2)
+            await asyncio.wait_for(
+                conn.execute(text("SELECT 1")),
+                timeout=2,
+            )
         return True
     except Exception:
+        logger.exception("Database readiness check failed")
         return False
 
 
