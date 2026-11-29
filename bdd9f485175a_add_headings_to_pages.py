@@ -7,8 +7,8 @@ from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
-revision: str = "bdd9f485175a"
-down_revision: str | None = "c7f2a91d6e40"
+revision: str = "bdd9f485175a"  # pragma: allowlist secret
+down_revision: str | None = "c7f2a91d6e40"  # pragma: allowlist secret
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
