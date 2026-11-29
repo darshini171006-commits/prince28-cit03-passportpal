@@ -1,5 +1,4 @@
-
-# Runs on every "git commit". If a hook fails, the commit is stopped.
+﻿# Runs on every "git commit". If a hook fails, the commit is stopped.
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -25,5 +24,5 @@ repos:
     rev: v1.5.0
     hooks:
       - id: detect-secrets
-        # Exclude generated fingerprints and migration revision IDs.
-        exclude: ^(uv\.lock|migrations/versions/.*|data/manifest\.jsonl|data/raw/\.measured\.json)$
+        # Exclude generated fingerprints and Alembic revision IDs.
+        exclude: ^(uv\.lock|alembic/versions/.*|migrations/versions/.*|data/manifest\.jsonl|data/manifest_backup_before_cleanup\.jsonl|data/raw/\.measured\.json)$
