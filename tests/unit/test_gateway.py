@@ -271,3 +271,28 @@ async def test_a_timeout_moves_on_but_a_dropped_connection_is_worth_one_retry():
         await provider_with(refuses).generate(ASK)
     assert not slow.value.retryable and "ReadTimeout" in str(slow.value)
     assert dropped.value.retryable
+
+
+async def test_provider_sends_max_tokens_and_preserves_finish_reason():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {"role": "assistant", "content": '{"ok":true}'},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 9, "completion_tokens": 4},
+            },
+        )
+
+    reply = await provider_with(handler).generate(ASK, max_tokens=1024)
+
+    assert seen["body"]["max_tokens"] == 1024
+    assert reply.text == '{"ok":true}'
+    assert reply.finish_reason == "stop"

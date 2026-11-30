@@ -55,6 +55,7 @@ class Reply:
     text: str = ""
     tokens_in: int = 0
     tokens_out: int = 0
+    finish_reason: str | None = None
 
 
 @dataclass
@@ -68,6 +69,7 @@ class LLMResult:
     attempts: int
     fallback_used: bool
     cost_inr: float
+    finish_reason: str | None = None
 
 
 def cost_inr(model: str, tokens_in: int, tokens_out: int, usd_inr: float) -> float:
@@ -100,8 +102,16 @@ class OpenAICompatProvider:
         # 10 s to connect; `timeout` seconds of silence at most while the answer arrives
         self._client = client or httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=10.0))
 
-    def _body(self, messages: list[Message], temperature: float, stream: bool) -> dict:
+    def _body(
+        self,
+        messages: list[Message],
+        temperature: float,
+        stream: bool,
+        max_tokens: int | None = None,
+    ) -> dict:
         body = {"model": self.model, "messages": messages, "temperature": temperature}
+        if max_tokens is not None:
+            body["max_tokens"] = max_tokens
         if stream:
             body |= {"stream": True, "stream_options": {"include_usage": True}}
         return body
@@ -123,8 +133,14 @@ class OpenAICompatProvider:
         timed_out = isinstance(exc, httpx.TimeoutException)
         return LLMError(type(exc).__name__, retryable=not timed_out)
 
-    async def generate(self, messages: list[Message], *, temperature: float = 0.2) -> Reply:
-        body = self._body(messages, temperature, stream=False)
+    async def generate(
+        self,
+        messages: list[Message],
+        *,
+        temperature: float = 0.2,
+        max_tokens: int | None = None,
+    ) -> Reply:
+        body = self._body(messages, temperature, stream=False, max_tokens=max_tokens)
         try:
             response = await self._client.post(self._url, headers=self._headers, json=body)
         except httpx.TransportError as exc:
@@ -133,8 +149,14 @@ class OpenAICompatProvider:
             raise self._error(response)
         data = response.json()
         usage = data.get("usage") or {}
-        text = data["choices"][0]["message"].get("content") or ""
-        return Reply(text, usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))
+        choice = data["choices"][0]
+        text = choice["message"].get("content") or ""
+        return Reply(
+            text,
+            usage.get("prompt_tokens", 0),
+            usage.get("completion_tokens", 0),
+            choice.get("finish_reason"),
+        )
 
     async def stream(
         self, messages: list[Message], usage: Reply, *, temperature: float = 0.2
@@ -187,7 +209,13 @@ class FakeLLM:
         self.calls += 1
         return self.script.pop(0) if self.script else "A fake answer."
 
-    async def generate(self, messages: list[Message], *, temperature: float = 0.2) -> Reply:
+    async def generate(
+        self,
+        messages: list[Message],
+        *,
+        temperature: float = 0.2,
+        max_tokens: int | None = None,
+    ) -> Reply:
         item = self._next()
         if isinstance(item, Exception):
             raise item
@@ -289,6 +317,7 @@ class LLMGateway:
             attempts=attempts,
             fallback_used=index > 0,
             cost_inr=cost_inr(provider.model, tokens_in, tokens_out, self._usd_inr),
+            finish_reason=reply.finish_reason,
         )
 
     @staticmethod

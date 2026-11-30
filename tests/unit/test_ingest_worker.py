@@ -1,9 +1,20 @@
 """The pure parts of the worker: planning, pacing, and getting a file. No Redis, no database."""
 
+from types import SimpleNamespace
+
 import httpx
 import pytest
 
-from passportpal.workers.ingest import Pace, Permanent, get_file, plan, raw_url
+from passportpal.llm.doc_meta import DocMeta
+from passportpal.workers.ingest import (
+    Pace,
+    Permanent,
+    _pdf_parser_for_record,
+    extract,
+    get_file,
+    plan,
+    raw_url,
+)
 
 
 def record(n: int, **changes) -> dict:
@@ -89,3 +100,73 @@ async def test_a_missing_file_is_downloaded_and_errors_are_sorted_into_two_kinds
         blocked = record(4, url="https://x.test/private/4.pdf")
         with pytest.raises(Permanent, match="robots"):
             await get_file(blocked, tmp_path, client, no_sleep)
+
+
+def test_passportindia_records_use_pypdf_and_other_sources_keep_pymupdf():
+    assert _pdf_parser_for_record(record(1, source="passportindia")) == "pypdf"
+    assert _pdf_parser_for_record(record(2, source="other")) == "pymupdf"
+    assert _pdf_parser_for_record(record(3)) == "pymupdf"
+
+
+class StubExtractionGateway:
+    def __init__(self, text, finish_reason=None):
+        self.response = SimpleNamespace(text=text, finish_reason=finish_reason)
+        self.options = None
+
+    async def generate(self, messages, **options):
+        self.options = options
+        return self.response
+
+
+async def test_extract_validates_json_and_passes_output_token_limit():
+    gateway = StubExtractionGateway('{"case_type":"Passport","document":"Application form"}')
+
+    result = await extract(
+        gateway,
+        DocMeta,
+        "Return JSON only",
+        "extract_v1",
+        "Passport application",
+        "Application instructions",
+    )
+
+    assert result.record["case_type"] == "Passport"
+    assert result.record["document"] == "Application form"
+    assert result.errors == []
+    assert gateway.options["max_tokens"] == 4096
+    assert gateway.options["purpose"] == "document_extraction"
+
+
+async def test_extract_rejects_empty_provider_response():
+    gateway = StubExtractionGateway("   ")
+
+    result = await extract(
+        gateway,
+        DocMeta,
+        "Return JSON only",
+        "extract_v1",
+        "Passport application",
+        "Application instructions",
+    )
+
+    assert result.record is None
+    assert "empty extraction response" in result.errors[0]
+
+
+async def test_extract_rejects_truncated_provider_response():
+    gateway = StubExtractionGateway(
+        '{"case_type":"Passport"',
+        finish_reason="length",
+    )
+
+    result = await extract(
+        gateway,
+        DocMeta,
+        "Return JSON only",
+        "extract_v1",
+        "Passport application",
+        "Application instructions",
+    )
+
+    assert result.record is None
+    assert "truncated" in result.errors[0]
