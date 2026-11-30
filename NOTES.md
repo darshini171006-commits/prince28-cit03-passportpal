@@ -342,3 +342,99 @@ Earlier worker kill/restart activity was performed, but it did not establish the
 
 - `docs/CAPACITY.md` said: PENDING pages, PENDING tokens.
 - `docs/INGEST
+
+## D11 · Chunking: two strategies
+
+<!-- chunks:start -->
+| | fixed | structure |
+|---|---|---|
+| Documents | 1 | 1 |
+| Chunks | 1 | 1 |
+| Parents (bigger context) | 0 | 0 |
+| Tokens in all chunks | 17 | 17 |
+| Smallest | 17 | 17 |
+| 10% are below | 17 | 17 |
+| Median | 17 | 17 |
+| 90% are below | 17 | 17 |
+| Largest | 17 | 17 |
+| Tiny (under 20 tokens) | 1 | 1 |
+| Over the limit | 0 | 0 |
+| Exact duplicates | 0 | 0 |
+| Document with most chunks | Fever Guidelines (100%) | Fever Guidelines (100%) |
+| of kind `text` | 1 | 1 |
+
+Chunk limit: 400 tokens. Histogram (tokens: chunks):
+
+```
+fixed
+       0-49 ############################## 1
+      50-99                                0
+    100-199                                0
+    200-299                                0
+    300-399                                0
+    400-599                                0
+    600-999                                0
+      1000+                                0
+structure
+       0-49 ############################## 1
+      50-99                                0
+    100-199                                0
+    200-299                                0
+    300-399                                0
+    400-599                                0
+    600-999                                0
+      1000+                                0
+```
+<!-- chunks:end -->
+## D11 · My decision
+
+### Spot checks (5 per strategy, seed 11)
+
+For each chunk: could it answer a question on its own?
+
+| # | Strategy | Document, page | Tokens | Makes sense alone? | Problem |
+|---|---|---|---:|---|---|
+| 1 | structure | Fever Guidelines, page 1 | 17 | Yes, for the dengue guidance shown | Only one small chunk available |
+| 2 | structure | Not available | — | Not evaluated | No additional chunks |
+| 3 | structure | Not available | — | Not evaluated | No additional chunks |
+| 4 | structure | Not available | — | Not evaluated | No additional chunks |
+| 5 | structure | Not available | — | Not evaluated | No additional chunks |
+| 6 | fixed | Fever Guidelines, page 1 | 17 | Yes, for the dengue guidance shown | Only one small chunk available |
+| 7 | fixed | Not available | — | Not evaluated | No additional chunks |
+| 8 | fixed | Not available | — | Not evaluated | No additional chunks |
+| 9 | fixed | Not available | — | Not evaluated | No additional chunks |
+| 10 | fixed | Not available | — | Not evaluated | No additional chunks |
+
+### Chunking statistics
+
+| Metric | Fixed | Structure |
+|---|---:|---:|
+| Documents | 1 | 1 |
+| Chunks | 1 | 1 |
+| Total tokens | 17 | 17 |
+| Median tokens | 17 | 17 |
+| Over the 400-token limit | 0 | 0 |
+| Tiny chunks (under 20 tokens) | 1 | 1 |
+| Exact duplicates | 0 | 0 |
+
+### Question 1: Proof of address
+
+Question: "What documents are accepted as proof of address for a fresh passport?"
+
+- Structure chunk: Not found in the inspected Fever Guidelines document.
+- Fixed chunk: Not found in the inspected Fever Guidelines document.
+- Preferred chunk: Cannot determine because the required passport proof-of-address content is not present in the inspected corpus.
+
+### My decision
+
+- I retain **structure** as the provisional strategy because it preserves section headings and document context in the inspected chunk. However, there is not enough corpus data to establish that it performs better than fixed chunking.
+- Chunk size: **400 tokens**, because it is the configured maximum and provides room for useful context while keeping chunks manageable.
+- Overlap: **60 tokens**, as configured, pending validation with a longer document.
+
+### One thing that went wrong today, and how I fixed it
+
+The corpus contained only one small document with 17 tokens. Both strategies therefore produced only one chunk, which was insufficient for five spot checks per strategy or a meaningful comparison.
+
+I inspected the generated chunks using `chunk_stats.py --spot 5` and checked the statistics. I identified that the corpus needs more representative documents before the chunking strategies can be fully evaluated.
+
+**Status:** Chunk generation and inspection scripts run successfully. Full chunk-quality evaluation is pending a larger corpus.
