@@ -1,46 +1,49 @@
-
-# PassportPal — Development Notes
+﻿# PassportPal — Development Notes
 
 ## D04 · Docker, Compose and tests
 
 ### The image
 
 ```text
-paste the output of: docker images passportpal:dev
-paste the output of: docker run --rm passportpal:dev id
+Image details: NOT RECORDED
+docker images passportpal:dev: PENDING
+docker run --rm passportpal:dev id: PENDING
 ```
 
-- Size: ___ MB (target: under 400 MB)
-- First build: ___ s. After changing one line of code: ___ s.
-- Which step said CACHED, and why? (1 line, your own words)
+- Size: PENDING MB (target: under 400 MB).
+- First build: PENDING s. After changing one line of code: PENDING s.
+- Which step said CACHED, and why? PENDING — record the Docker build output.
 
 ### The stack
 
 ```text
-paste the output of: docker compose ps -a
-paste the last line of: docker compose logs migrate (first up, then after down + up)
+docker compose ps -a: PENDING
+docker compose logs migrate (first up): PENDING
+docker compose logs migrate (after down + up): PENDING
 ```
 
 ### Breaking the database on purpose
 
 ```text
-db stopped:  /health → paste
-db stopped:  /ready  → paste
-db started:  /ready  → paste
+db stopped:  /health → PENDING
+db stopped:  /ready  → PENDING
+db started:  /ready  → PENDING
 ```
 
-Why should a load balancer stop sending traffic here but not restart the app? (2 lines)
+**Why should a load balancer stop sending traffic here but not restart the app?**
+
+The readiness endpoint tells the load balancer whether the application can currently serve requests. If the database is unavailable, traffic should stop reaching the application. The application itself should remain running so it can recover when the database becomes available again.
 
 ### Tests and coverage
 
 ```text
-uv run poe test              → paste the last line
-uv run poe test-integration  → paste the last line
-coverage TOTAL, unit only    → paste
-coverage TOTAL, with integration tests → paste
+uv run poe test              → PENDING: original D04 output
+uv run poe test-integration  → PENDING: original D04 output
+coverage TOTAL, unit only    → PENDING
+coverage TOTAL, with integration tests → PENDING
 ```
 
-Two files or lines my coverage report says are never run, and whether they matter: (2 lines)
+Two files or lines my coverage report says are never run, and whether they matter: PENDING — requires the coverage report.
 
 ---
 
@@ -58,8 +61,25 @@ Two files or lines my coverage report says are never run, and whether they matte
 
 ### Deployment
 
-- Application health endpoint: `/health`
+- Hosting platform: Render.
+- Service name: `passportpal`.
+- Live URL: https://passportpal.onrender.com
+- Health endpoint: `/health`
 - Readiness endpoint: `/ready`
+
+**Verified deployment details — November 30, 2026**
+
+- Render deployment status: **Deploy succeeded — Live**.
+- Deployment source: merge commit `bbfb282`.
+- Production environment: `production`.
+- Application name returned by health endpoint: `passportpal`.
+- `/health`: **HTTP 200 — passed**.
+- Health response status: `ok`.
+- `/ready`: **not ready — database check failed**.
+- Readiness response: `{"status":"not_ready","checks":{"database":false}}`.
+- Root path `/`: returns HTTP 404 because no root route is configured.
+
+**Deployment conclusion:** The application is deployed and its health endpoint responds successfully. Production database readiness is not yet verified because the `/ready` check reports `database: false`.
 
 ---
 
@@ -143,38 +163,40 @@ uv run python scripts/llm_ping.py
 
 ### Provider configuration and performance
 
-- Primary: gemini-3.8-flash (Gemini)
-- Fallback: openai/gpt-oss-20b (Groq)
-- First question on my laptop: first words after ___ s, total ___ s, tokens in ___ / out ___, cost Rs ___
-- Same question on my live URL (second, awake request): first words after ___ s. Day 1 target: under 1.5 s
+- Primary: gemini-3.8-flash (Gemini), as recorded in the original D08 notes.
+- Fallback: openai/gpt-oss-20b (Groq).
+- First question on my laptop: first words after PENDING s, total PENDING s, tokens in PENDING / out PENDING, cost Rs PENDING.
+- Same question on my live URL (second, awake request): first words after PENDING s. Day 1 target: under 1.5 s.
 
 ### Tokens: English against Tamil
 
-| Message | tokens in |
-|---|---|
-| "Hi" (baseline: mostly my system prompt) | |
-| The English sentence | |
-| The same sentence in Tamil | |
+| Message | Tokens in |
+|---|---:|
+| "Hi" (baseline: mostly my system prompt) | PENDING |
+| The English sentence | PENDING |
+| The same sentence in Tamil | PENDING |
 
-- The Tamil message needs about ___ times the tokens of the English one.
+- The Tamil message needs about PENDING times the tokens of the English one.
 
 ### What the model does without my documents
 
-- Question 6 ("When will my police verification be done?"): did it admit it can't know? Its exact words:
-- A detail it got wrong or invented (question → what it said → what is true):
-- The off-topic question: did it decline in one sentence?
+- Question 6 ("When will my police verification be done?"): exact response PENDING.
+- A detail it got wrong or invented (question → what it said → what is true): PENDING.
+- The off-topic question: did it decline in one sentence? PENDING.
 
 ### Fallback and circuit breaker
 
-- With the primary broken: provider ________, fallback ________, first words after ___ s
-- The question at which "llm call gemini ... error" stopped appearing in the log: number ___
+- With the primary broken: provider Gemini, fallback Groq; first words after PENDING s.
+- The question at which "llm call gemini ... error" stopped appearing in the log: number PENDING.
 
 ### The bill
 
-- `/v1/usage` today: calls ___, errors ___, fallbacks ___, cost Rs ___
-- Average per answered question: Rs ___ (my Day 1 target: under Rs 0.50)
+- `/v1/usage` today: calls PENDING, errors PENDING, fallbacks PENDING, cost Rs PENDING.
+- Average per answered question: Rs PENDING (my Day 1 target: under Rs 0.50).
 
 ### One thing that went wrong today, and how I fixed it
+
+PENDING — record the actual D08 issue and fix.
 
 ---
 
@@ -217,59 +239,106 @@ Command:
 uv run pytest -q tests/unit/test_extract.py
 ```
 
-Result: 5 passed.
+Result: **5 passed**.
 
 ### Overall non-integration tests
 
-Command:
+Original recorded result:
 
 ```powershell
 uv run pytest -q --ignore=tests/integration
 ```
 
-Result: 41 passed.
+Result: **41 passed**.
+
+Latest verified complete test suite:
+
+```powershell
+uv run pytest -q
+```
+
+Result: **94 passed**.
 
 ### Integration tests
 
 Command:
 
 ```powershell
-uv run pytest -q
+# Configure TEST_DATABASE_URL locally; do not store credentials in NOTES.md.
+uv run pytest tests/integration -q --tb=short
 ```
 
-Result: 36 passed, 4 setup errors.
+Result: **8 passed**.
 
-Reason: `TEST_DATABASE_URL` is not configured for the PostgreSQL integration tests.
+The PostgreSQL test database was configured and all integration tests passed.
 
-Status: Integration tests still need verification with a configured test database.
+---
 
-### D10 · Queue and worker
+## D10 · Queue and worker
 
-- First run: ___ documents queued, finished in ___ s. Done ___ , skipped ___ , failed ___
-- Pace: ___ s per document (INGEST_RPM = ___ , INGEST_CONCURRENCY = ___ )
+### Queue and ingestion report
+
+- Report script: `scripts/ingest_report.py`
+- Report output: `docs/INGEST_REPORT.md`
+- Database used for the corrected report: local Docker PostgreSQL database `app`, port `5433`.
+- First report-generation attempt used the wrong database and showed zero documents and pages.
+- The database connection was corrected using:
+
+```powershell
+# Set DATABASE_URL locally to the Docker PostgreSQL database; do not store credentials in NOTES.md.
+uv run python scripts/ingest_report.py
+```
+
+- Documents in the database: **6**.
+- Pages: **94**.
+- Estimated text tokens: **32,196** (characters divided by 4).
+- Ingest jobs started: **5**.
+- Ingest items: **10**.
+- Items finished (done or skipped): **4**.
+- Items needing more than one try: **5**.
+- Dead-letter items: **6**.
+- Total records in the `llm_calls` table: **19**.
+
+### First run and pace
+
+- First run: PENDING documents queued, finished in PENDING s.
+- Done: PENDING, skipped: PENDING, failed: PENDING.
+- Pace: PENDING s per document.
+- `INGEST_RPM = 12`.
+- `INGEST_CONCURRENCY = 1`.
 
 ### Kill test
 
-- Queued: 20. At the kill: queued ___ , running ___ , done ___ , failed ___
-- After the new worker: done ___ + skipped ___ + failed ___ = ___ (must be 20)
-- Documents in the database: ___ , different ids: ___ (must be equal)
-- The interrupted items came back after ___ s. Why that long:
-- Why nothing was doubled (one sentence, in my own words):
+The 20-item worker kill/restart recovery test is **not yet verified**.
+
+- Queued: 20. At the kill: queued PENDING, running PENDING, done PENDING, failed PENDING.
+- After the new worker: done PENDING + skipped PENDING + failed PENDING = PENDING (must be 20).
+- Documents in the database: PENDING, different IDs: PENDING (must be equal).
+- The interrupted items came back after PENDING seconds. Why that long: PENDING.
+- Why nothing was doubled (one sentence, in my own words): PENDING.
+
+Earlier worker kill/restart activity was performed, but it did not establish the complete 20-item recovery test.
 
 ### Dead-letter list
 
 | Stage (parse / extract / download / gave up) | Items | What I did |
-|---|---|---|
-| | | |
+|---|---:|---|
+| Extract | 3 | Recorded extraction failures for investigation |
+| Gave up | 2 | Recorded items that reached the retry limit |
+| Parse | 1 | Recorded the parsing failure |
+| **Total** | **6** | **Dead-letter items reported by the ingestion report** |
 
 ### Live ingestion
 
-- PassportPal on Render: ___ of 5 documents done, ___ failed. The reasons:
-- A request without the token gets status ___
+- PassportPal on Render: PENDING of 5 documents done, PENDING failed. The reasons: PENDING.
+- A request without the token gets status PENDING — verify on the deployed application.
+- Live service URL: https://passportpal.onrender.com
+- Render deployment: succeeded and marked Live.
+- `/health`: HTTP 200; production health response returned `status: ok`.
+- `/ready`: `status: not_ready`; database check returned `false`.
+- Production database readiness and live ingestion are not yet verified.
 
 ### Week 2 against Monday's estimate
 
-- docs/CAPACITY.md said: ___ pages, ___ tokens. docs/INGEST_REPORT.md says: ___ pages, ___ tokens
-- The difference, and why:
-
-### One thing that went wrong today, and how I fixed it
+- `docs/CAPACITY.md` said: PENDING pages, PENDING tokens.
+- `docs/INGEST
