@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     usd_inr: float = 95.0  # Rupees per US dollar, for cost estimates.
 
     prompts_dir: Path = Path("prompts")
+
     # Queue and worker (Day 10). One Redis; the worker is a second process running the same code.
     redis_url: str = "redis://localhost:6379"
     manifest_file: Path = Path("data/manifest.jsonl")
@@ -52,6 +53,11 @@ class Settings(BaseSettings):
     ingest_rpm: float = 12.0  # model calls per minute, shared by those documents
     ingest_job_timeout: int = 300  # seconds; a longer job is stopped and tried again
     ingest_max_tries: int = 3
+
+    # Chunking (Day 11). Sizes are in tokens: about 4 characters each.
+    chunk_strategy: Literal["fixed", "structure"] = "structure"
+    chunk_tokens: int = 400  # the most a chunk may hold
+    chunk_overlap: int = 60  # tokens repeated between two neighbours
 
     # The commit this image was built from. CI sets it (Dockerfile ARG GIT_SHA).
     git_sha: str = Field(
