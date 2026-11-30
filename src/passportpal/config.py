@@ -48,9 +48,9 @@ class Settings(BaseSettings):
     manifest_file: Path = Path("data/manifest.jsonl")
     admin_token: str = ""  # whoever sends this in X-Admin-Token may start an ingestion
     worker_in_api: bool = False  # True where no separate worker service exists (free hosting)
-    ingest_concurrency: int = 2  # documents a worker handles at the same time
+    ingest_concurrency: int = 1  # documents a worker handles at the same time
     ingest_rpm: float = 12.0  # model calls per minute, shared by those documents
-    ingest_job_timeout: int = 60  # seconds; a longer job is stopped and tried again
+    ingest_job_timeout: int = 300  # seconds; a longer job is stopped and tried again
     ingest_max_tries: int = 3
 
     # The commit this image was built from. CI sets it (Dockerfile ARG GIT_SHA).

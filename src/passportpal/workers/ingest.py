@@ -150,9 +150,15 @@ async def extract(
             purpose="document_extraction",
             prompt_version=version,
             temperature=0,
+            max_tokens=4096,
         )
 
+        if response.finish_reason == "length":
+            raise ValueError("LLM extraction response was truncated by the output-token limit")
+
         content = response.text.strip()
+        if not content:
+            raise ValueError("LLM returned an empty extraction response")
 
         if content.startswith("```"):
             content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content).strip()
@@ -191,6 +197,11 @@ async def save(
     await session.commit()
 
 
+def _pdf_parser_for_record(record: dict) -> str:
+    """Use the safer PDF parser for PassportIndia source documents."""
+    return "pypdf" if record.get("source") == "passportindia" else "pymupdf"
+
+
 async def process(ctx: dict, session: AsyncSession, item: IngestItem) -> tuple[str, int]:
     """Do the work for one item. Returns (status, pages). Raises to ask for a retry."""
     record = dict(item.record)
@@ -202,7 +213,9 @@ async def process(ctx: dict, session: AsyncSession, item: IngestItem) -> tuple[s
         status = "skipped"  # until this run adds something new
         if document is None:
             try:
-                parsed = await asyncio.to_thread(parse_file, path)
+                parsed = await asyncio.to_thread(
+                    parse_file, path, pdf_parser=_pdf_parser_for_record(record)
+                )
             except ParseError as error:
                 await save_failure(session, record, error)
                 raise Permanent(f"parse: {error.reason}") from error
