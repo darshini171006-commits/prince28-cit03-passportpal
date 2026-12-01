@@ -116,3 +116,34 @@ Then open http://localhost:8000/docs
 uv run pytest
 uv run ruff check .
 ```
+## Day 5 – Rollback Drill
+
+**Application:** PassportPal
+
+**Production URL:** https://passportpal.onrender.com
+
+### Production deployment
+
+- Current deployment commit: `6151532`
+- Health endpoint: `/health`
+- Readiness endpoint: `/ready`
+- Database readiness: `true`
+
+### Rollback drill
+
+- Rollback performed: Pending
+- Previous successful deployment: Pending
+- Previous deployment commit: Pending
+- Latest deployment restored: Pending
+
+### Verification
+
+| Endpoint | Current result |
+|---|---|
+| `/health` | HTTP 200 |
+| `/ready` | HTTP 200 |
+| Database | Connected |
+
+### Final production status
+
+PassportPal is running successfully on Render. Health and database readiness checks are passing.
