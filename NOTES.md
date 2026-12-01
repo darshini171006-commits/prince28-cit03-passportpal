@@ -341,100 +341,130 @@ Earlier worker kill/restart activity was performed, but it did not establish the
 ### Week 2 against Monday's estimate
 
 - `docs/CAPACITY.md` said: PENDING pages, PENDING tokens.
-- `docs/INGEST
+- `docs/INGEST_REPORT.md` records the actual ingestion report.
+
+---
 
 ## D11 · Chunking: two strategies
 
+### Chunking implementation
+
+- Chunking implementation: `src/passportpal/ingest/chunk.py`
+- Chunking script: `scripts/chunk_corpus.py`
+- Statistics and spot-check script: `scripts/chunk_stats.py`
+- Statistics are recorded between `<!-- chunks:start -->` and `<!-- chunks:end -->`.
+- Strategies compared: `fixed` and `structure`.
+- Configured chunk limit: **400 tokens**.
+- Configured overlap: **60 tokens**.
+
+### Chunking statistics
+
 <!-- chunks:start -->
-| | fixed | structure |
-|---|---|---|
-| Documents | 1 | 1 |
-| Chunks | 1 | 1 |
-| Parents (bigger context) | 0 | 0 |
-| Tokens in all chunks | 17 | 17 |
-| Smallest | 17 | 17 |
-| 10% are below | 17 | 17 |
-| Median | 17 | 17 |
-| 90% are below | 17 | 17 |
-| Largest | 17 | 17 |
-| Tiny (under 20 tokens) | 1 | 1 |
-| Over the limit | 0 | 0 |
+| Metric | Fixed | Structure |
+|---|---:|---:|
+| Documents | 5 | 5 |
+| Chunks | 97 | 115 |
+| Parents (bigger context) | 0 | 31 |
+| Tokens in all chunks | 37,534 | 32,090 |
+| Smallest | 80 | 41 |
+| 10% are below | 393 | 82 |
+| Median | 398 | 310 |
+| 90% are below | 399 | 399 |
+| Largest | 399 | 419 |
+| Tiny (under 20 tokens) | 0 | 0 |
+| Over the limit | 0 | 9 |
 | Exact duplicates | 0 | 0 |
-| Document with most chunks | Fever Guidelines (100%) | Fever Guidelines (100%) |
-| of kind `text` | 1 | 1 |
+| Document with most chunks | Application Form Instruction Booklet (57%) | Application Form Instruction Booklet (53%) |
+| Chunks of kind `list` | 0 | 10 |
+| Chunks of kind `text` | 97 | 105 |
 
-Chunk limit: 400 tokens. Histogram (tokens: chunks):
+Chunk limit: 400 tokens.
 
-```
+Histogram (tokens: chunks):
+
+```text
 fixed
-       0-49 ############################## 1
-      50-99                                0
-    100-199                                0
-    200-299                                0
-    300-399                                0
+       0-49                                0
+      50-99                                1
+    100-199 #                              2
+    200-299                                1
+    300-399 ############################## 93
     400-599                                0
     600-999                                0
       1000+                                0
+
 structure
-       0-49 ############################## 1
-      50-99                                0
-    100-199                                0
-    200-299                                0
-    300-399                                0
-    400-599                                0
+       0-49 ##                             3
+      50-99 #######                        11
+    100-199 ############                   20
+    200-299 ############                   20
+    300-399 ############################## 50
+    400-599 #######                        11
     600-999                                0
       1000+                                0
 ```
 <!-- chunks:end -->
-## D11 · My decision
-
 ### Spot checks (5 per strategy, seed 11)
 
-For each chunk: could it answer a question on its own?
+Commands:
 
-| # | Strategy | Document, page | Tokens | Makes sense alone? | Problem |
-|---|---|---|---:|---|---|
-| 1 | structure | Fever Guidelines, page 1 | 17 | Yes, for the dengue guidance shown | Only one small chunk available |
-| 2 | structure | Not available | — | Not evaluated | No additional chunks |
-| 3 | structure | Not available | — | Not evaluated | No additional chunks |
-| 4 | structure | Not available | — | Not evaluated | No additional chunks |
-| 5 | structure | Not available | — | Not evaluated | No additional chunks |
-| 6 | fixed | Fever Guidelines, page 1 | 17 | Yes, for the dengue guidance shown | Only one small chunk available |
-| 7 | fixed | Not available | — | Not evaluated | No additional chunks |
-| 8 | fixed | Not available | — | Not evaluated | No additional chunks |
-| 9 | fixed | Not available | — | Not evaluated | No additional chunks |
-| 10 | fixed | Not available | — | Not evaluated | No additional chunks |
+```powershell
+uv run python scripts/chunk_stats.py --spot 5 --strategy structure --seed 11 |
+    Tee-Object docs/evidence/day11-structure-spots.txt
 
-### Chunking statistics
+uv run python scripts/chunk_stats.py --spot 5 --strategy fixed --seed 11 |
+    Tee-Object docs/evidence/day11-fixed-spots.txt
+```
 
-| Metric | Fixed | Structure |
-|---|---:|---:|
-| Documents | 1 | 1 |
-| Chunks | 1 | 1 |
-| Total tokens | 17 | 17 |
-| Median tokens | 17 | 17 |
-| Over the 400-token limit | 0 | 0 |
-| Tiny chunks (under 20 tokens) | 1 | 1 |
-| Exact duplicates | 0 | 0 |
+Five samples were inspected for each strategy.
+
+| # | Strategy | Document | Page | Tokens | Observation |
+|---|---|---|---:|---:|---|
+| 1 | Structure | Application Form Instruction Booklet | 15 | 394 | Contains a useful list of identity documents; surrounding context should be checked |
+| 2 | Structure | Application Form Instruction Booklet | 19 | 394 | Form fields and employer information; weak standalone context |
+| 3 | Structure | Passports Act, 1967 | 10 | 199 | Section 13 heading and arrest provisions are preserved |
+| 4 | Structure | Passports Act, 1967 | 12 | 388 | Section 24 heading and rule-making provisions are preserved |
+| 5 | Structure | Passports Act, 1967 | 12 | 363 | Continues the rule-making provisions from the previous chunk |
+| 6 | Fixed | Application Form Instruction Booklet | 16 | 399 | Contains Tatkaal fee and application-location information |
+| 7 | Fixed | Application Form Instruction Booklet | 17 | 395 | Contains minor-applicant declaration information |
+| 8 | Fixed | Application Form Instruction Booklet | 19 | 399 | Contains employer and applicant form information |
+| 9 | Fixed | Steps to Submit an Application at PSK | 9 | 387 | Contains application verification and granting steps |
+| 10 | Fixed | Passports Act, 1967 | 2 | 398 | Contains definitions and passport requirements |
+
+Full sample outputs are saved in:
+
+- `docs/evidence/day11-structure-spots.txt`
+- `docs/evidence/day11-fixed-spots.txt`
+
+### Quality observations
+
+- Structure chunking preserves useful section headings and document context in several samples.
+- Fixed chunking provides consistently sized chunks but can start or end in the middle of a sentence or section.
+- Some PDF-extracted text contains formatting artifacts, including joined words such as `areasonable` and `withoutunnecessarydelay`.
+- Form-heavy pages are less useful as standalone chunks.
+- Some related statutory provisions are distributed across consecutive structure chunks.
+- Manual inspection is necessary because chunk statistics alone cannot establish retrieval quality.
 
 ### Question 1: Proof of address
 
 Question: "What documents are accepted as proof of address for a fresh passport?"
 
-- Structure chunk: Not found in the inspected Fever Guidelines document.
-- Fixed chunk: Not found in the inspected Fever Guidelines document.
-- Preferred chunk: Cannot determine because the required passport proof-of-address content is not present in the inspected corpus.
+The sampled Application Form Instruction Booklet chunk on page 15 contains a list of documents, including Aadhaar, EPIC, PAN, bank passbook and ration card. The surrounding heading and official instructions must be checked before treating this as the definitive proof-of-address list.
 
 ### My decision
 
-- I retain **structure** as the provisional strategy because it preserves section headings and document context in the inspected chunk. However, there is not enough corpus data to establish that it performs better than fixed chunking.
-- Chunk size: **400 tokens**, because it is the configured maximum and provides room for useful context while keeping chunks manageable.
-- Overlap: **60 tokens**, as configured, pending validation with a longer document.
+- I retain **structure** as the provisional preferred strategy because it preserves useful section headings and document context.
+- Fixed chunking produces 97 chunks, all within the configured 400-token limit.
+- Structure chunking produces 115 chunks and 31 parent chunks.
+- Nine structure chunks exceed the 400-token limit. This is a trade-off when keeping document structures intact.
+- Chunk size: **400 tokens**.
+- Overlap: **60 tokens**.
+- Structure is my provisional choice, not a proven winner. Retrieval-quality testing is still required.
 
 ### One thing that went wrong today, and how I fixed it
 
-The corpus contained only one small document with 17 tokens. Both strategies therefore produced only one chunk, which was insufficient for five spot checks per strategy or a meaningful comparison.
+The earlier Day 11 notes contained outdated spot-check results from a one-document, 17-token dataset. Those results did not represent the actual PassportPal corpus.
 
-I inspected the generated chunks using `chunk_stats.py --spot 5` and checked the statistics. I identified that the corpus needs more representative documents before the chunking strategies can be fully evaluated.
+I reran both chunking strategies with five samples and seed 11. I saved the output to separate evidence files and updated the notes to reflect the actual five-document chunk statistics and manual observations.
 
-**Status:** Chunk generation and inspection scripts run successfully. Full chunk-quality evaluation is pending a larger corpus.
+**Status:** Both chunking strategies generated successfully. Statistics were recorded, and five samples per strategy were inspected. Reproducible spot-check evidence is saved. Further retrieval-quality evaluation remains necessary.
