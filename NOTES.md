@@ -468,3 +468,35 @@ The earlier Day 11 notes contained outdated spot-check results from a one-docume
 I reran both chunking strategies with five samples and seed 11. I saved the output to separate evidence files and updated the notes to reflect the actual five-document chunk statistics and manual observations.
 
 **Status:** Both chunking strategies generated successfully. Statistics were recorded, and five samples per strategy were inspected. Reproducible spot-check evidence is saved. Further retrieval-quality evaluation remains necessary.
+
+## D12 · Embedding models compared
+
+<!-- embeddings:start -->
+| Model @ size | Hit@5 | MRR | Vectors | MB | ms per question | Best score: answerable (median) | unanswerable (max) |
+|---|---|---|---|---|---|---|---|
+| gemini-embedding-001 @ 768 | 0% | 0.00 | 0 | 0.0 | 190 | 0.00 | 0.00 |
+| gemini-embedding-2 @ 768 | 0% | 0.00 | 0 | 0.0 | 142 | 0.00 | 0.00 |
+
+Rank of the first right chunk for every question (- = not in the top 20):
+
+| # | Question | gemini-embedding-001 @ 768 | gemini-embedding-2 @ 768 |
+|---|---|---|---|
+| 1 | What documents are accepted as proof of address for a fresh passport? | - | - |
+| 2 | What is Annexure F used for? | - | - |
+| 3 | What is the fee for a 36-page passport under normal and Tatkal schemes | - | - |
+| 4 | I am 23, studied till 12th, my name on my school certificate is differ | - | - |
+| 5 | Compare normal and Tatkal passport applications. | - | - |
+| 6 | What are the steps involved in submitting a fresh passport application | - | - |
+| 7 | What happens during a Passport Seva Kendra appointment? | - | - |
+| 8 | What is the difference between the Passports Act, 1967 and the Passpor | - | - |
+| 9 | What should an applicant do if their passport application is delayed? | - | - |
+<!-- embeddings:end -->
+
+### D12 · Embeddings
+
+- First full run: ___ chunk texts, ___ requests, ___ min. Second run: embedded=___ requests=___ (the cache hit)
+- I chose ______ at ___ numbers because ___ (hit@5 ___ against ___ ).
+- A question both models got wrong: "___". Why (the chunk, the question, or the model?):
+- Best score of my unanswerable question 6: ___ . Lowest best score of an answerable one: ___
+
+### One thing that went wrong today, and how I fixed it
