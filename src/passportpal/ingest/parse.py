@@ -497,6 +497,7 @@ def parse_text(path: Path) -> ParsedDoc:
 PDF_PARSERS = {
     "pymupdf": parse_pdf_pymupdf,
     "pypdf": parse_pdf_pypdf,
+    "ocr-eng": parse_pdf_ocr,
 }
 
 
@@ -517,7 +518,13 @@ def parse_file(
                     pdf_parser,
                 )
 
-            return parser(path)
+            try:
+                return parser(path)
+            except ParseError as error:
+                if error.reason != "no_text_layer" or pdf_parser == "ocr-eng":
+                    raise
+
+                return PDF_PARSERS["ocr-eng"](path)
 
         if suffix in {".html", ".htm"}:
             return parse_html(path)

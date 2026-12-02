@@ -1,11 +1,11 @@
-﻿# Dataset: PassportPal
+# Dataset: PassportPal
 
 PassportPal provides passport document checklists and answers questions about Indian passport procedures, annexures, Tatkal applications, police verification, and fees.
 
 ## Dataset status
 
-- Current corpus: 6 official government PDF documents.
-- Measured coverage: 120 pages.
+- Current corpus: 7 official government PDF documents.
+- Measured coverage: 124 pages.
 - Full target: 800 pages.
 - The 800-page target has not yet been reached.
 
@@ -41,18 +41,18 @@ Public accessibility does not automatically grant permission to reproduce or red
 5. Regenerate the dataset report.
 
 <!-- generated:start -->
-## Sources (generated 2026-11-28 04:46 UTC by scripts/dataset_report.py)
+## Sources (generated 2026-12-02 04:53 UTC by scripts/dataset_report.py)
 
 | Source | Licence / terms | Files | MB | Pages* | How | Fetched | Example URL |
 |---|---|---|---|---|---|---|---|
 | mea | Official government legislation; verify applicable reuse terms | 2 | 2.6 | 42 | http | 2026-11-25 | https://www.mea.gov.in/images/pdf/passport1980.pdf |
-| passportindia | Official government information; reuse permission pending verification | 4 | 4.1 | 78 | http | 2026-11-23 | https://passportindia.gov.in/AppOnlineProject/pdf/Citizen_Charter.pdf |
+| passportindia | Official government information; reuse permission pending verification | 5 | 4.9 | 82 | http | 2026-12-01 | https://passportindia.gov.in/AppOnlineProject/pdf/Citizen_Charter.pdf |
 
-**Total:** 6 files, 6.6 MB, 120 pages. Not downloaded: 0 blocked by robots.txt, 0 failed.
+**Total:** 7 files, 7.5 MB, 124 pages. Not downloaded: 0 blocked by robots.txt, 0 failed.
 
 *Pages = PDF pages, plus one page per 3,000 characters of text or HTML.
 
-## Files (first 6 of 6)
+## Files (first 7 of 7)
 
 The complete list, with a sha256 fingerprint of every file, is `data/manifest.jsonl`.
 
@@ -62,6 +62,7 @@ The complete list, with a sha256 fingerprint of every file, is `data/manifest.js
 | 2 | Passports Rules 1980 | mea | 28 | 2026-11-23 | https://www.mea.gov.in/images/pdf/passport1980.pdf |
 | 3 | Application Form Instruction Booklet | passportindia | 21 | 2026-11-23 | https://www.passportindia.gov.in/AppOnlineProject/pdf/ApplicationformInstructionBooklet-V3.0.pdf |
 | 4 | Citizen Charter | passportindia | 11 | 2026-11-23 | https://passportindia.gov.in/AppOnlineProject/pdf/Citizen_Charter.pdf |
-| 5 | Steps to Apply for Passport Services | passportindia | 29 | 2026-11-23 | https://passportindia.gov.in/AppOnlineProject/pdf/steps_to_apply_for_passport_services.pdf |
-| 6 | Steps to Submit Application at PSK | passportindia | 17 | 2026-11-23 | https://www.passportindia.gov.in/AppOnlineProject/pdf/Steps_to_Submit_an_Application_at_PSK.pdf |
+| 5 | Passport Fee Notification 2026 | passportindia | 4 | 2026-12-01 | https://www.passportindia.gov.in/AppOnlineProject/pdf/GSR_516_dtd_20.06.2026.pdf |
+| 6 | Steps to Apply for Passport Services | passportindia | 29 | 2026-11-23 | https://passportindia.gov.in/AppOnlineProject/pdf/steps_to_apply_for_passport_services.pdf |
+| 7 | Steps to Submit Application at PSK | passportindia | 17 | 2026-11-23 | https://www.passportindia.gov.in/AppOnlineProject/pdf/Steps_to_Submit_an_Application_at_PSK.pdf |
 <!-- generated:end -->

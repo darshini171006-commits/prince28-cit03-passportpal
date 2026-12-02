@@ -75,14 +75,42 @@ def test_a_table_becomes_markdown(tmp_path):
     assert text.count("Paracetamol") == 1  # the cells are not repeated as loose text
 
 
-def test_a_scanned_pdf_is_a_recorded_failure_not_a_crash(tmp_path):
+@pytest.mark.parametrize("pdf_parser", ["pymupdf", "pypdf"])
+def test_a_scanned_pdf_falls_back_to_ocr(tmp_path, monkeypatch, pdf_parser):
     doc = pymupdf.open()
     for _ in range(3):
-        doc.new_page()  # pages with no text layer, like a scan
-    doc.save(tmp_path / "scan.pdf")
-    with pytest.raises(ParseError) as error:
-        parse_file(tmp_path / "scan.pdf")
-    assert error.value.reason == "no_text_layer"
+        doc.new_page()
+
+    pdf = tmp_path / "scan.pdf"
+    doc.save(pdf)
+    doc.close()
+
+    expected = object()
+
+    monkeypatch.setitem(
+        parse.PDF_PARSERS,
+        "ocr-eng",
+        lambda path: expected,
+    )
+
+    assert parse_file(pdf, pdf_parser=pdf_parser) is expected
+
+
+def test_a_normal_pdf_does_not_use_ocr(tmp_path, monkeypatch):
+    pdf = make_pdf(tmp_path / "normal.pdf", [body_page()])
+
+    def unexpected_ocr(path):
+        raise AssertionError("OCR should not run for a normal PDF")
+
+    monkeypatch.setitem(
+        parse.PDF_PARSERS,
+        "ocr-eng",
+        unexpected_ocr,
+    )
+
+    result = parse_file(pdf)
+
+    assert result.parser == "pymupdf"
 
 
 def test_a_broken_file_is_reported_as_corrupt(tmp_path):
