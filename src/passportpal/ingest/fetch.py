@@ -28,17 +28,19 @@ from protego import Protego
 
 # Say who you are and where to complain. Site owners see this in their logs.
 CONTACT = "https://github.com/darshini171006-commits/prince28-cit03-passportpal"
-ROBOTS_TOKEN = "examate-student-bot"  # the name robots.txt rules are matched against
+ROBOTS_TOKEN = "examate-student-bot"
 USER_AGENT = f"{ROBOTS_TOKEN}/0.1 (student project; +{CONTACT})"
 
-RETRYABLE = {408, 425, 429, 500, 502, 503, 504}  # these can heal; 403 or 404 will not
-MAX_WAIT = 120.0  # never sleep longer than this between attempts
-MAX_BYTES = 200 * 1024 * 1024  # refuse files above 200 MB
-ATTEMPT_TIMEOUT = 300.0  # one attempt may take at most 5 minutes in total
+RETRYABLE = {408, 425, 429, 500, 502, 503, 504}
+MAX_WAIT = 120.0
+MAX_BYTES = 200 * 1024 * 1024
+ATTEMPT_TIMEOUT = 300.0
+
 KNOWN_EXT = {
     ".pdf", ".html", ".htm", ".json", ".txt", ".md", ".mdx", ".rst", ".adoc", ".csv",
     ".xml", ".yaml", ".yml", ".zip", ".docx", ".xlsx", ".xls",
 }  # fmt: skip
+
 EXT_BY_TYPE = {
     "application/pdf": ".pdf",
     "text/html": ".html",
@@ -58,13 +60,19 @@ Sleep = Callable[[float], Awaitable[None]]
 @dataclass(frozen=True)
 class Source:
     url: str
-    source: str  # short name of the publisher: becomes the folder data/raw/<source>/
-    licence: str  # licence or terms of use. Never empty: no licence, no download.
+    source: str
+    licence: str
     title: str = ""
 
 
 class DownloadError(Exception):
-    def __init__(self, message: str, *, code: int | None = None, retry_after: float | None = None):
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: int | None = None,
+        retry_after: float | None = None,
+    ):
         super().__init__(message)
         self.code = code
         self.retry_after = retry_after
@@ -147,9 +155,9 @@ class Manifest:
                 try:
                     record = json.loads(line)
                 except json.JSONDecodeError:
-                    continue  # an empty line, or a line cut off when a run was killed
+                    continue
                 self.records[record["url"]] = record
-            if text and not text.endswith("\n"):  # repair a cut-off last line
+            if text and not text.endswith("\n"):
                 with path.open("a", encoding="utf-8") as handle:
                     handle.write("\n")
 
@@ -171,18 +179,18 @@ class Robots:
 
     def __init__(self, client: httpx.AsyncClient) -> None:
         self._client = client
-        self._rules: dict[str, Protego | None] = {}  # None = unreachable: allow nothing
+        self._rules: dict[str, Protego | None] = {}
         self._locks: dict[str, asyncio.Lock] = {}
 
     async def _load(self, origin: str) -> Protego | None:
         try:
             response = await self._client.get(origin + "/robots.txt")
         except httpx.HTTPError:
-            return None  # unreachable: assume everything is disallowed
+            return None
         if response.status_code == 429 or response.status_code >= 500:
-            return None  # the server is struggling: assume everything is disallowed
+            return None
         if response.status_code >= 400:
-            return Protego.parse("")  # no robots.txt: nothing is disallowed
+            return Protego.parse("")
         return Protego.parse(response.text)
 
     async def check(self, url: str) -> tuple[bool, float]:
@@ -218,14 +226,20 @@ class HostGate:
 def make_client(max_concurrency: int = 4) -> httpx.AsyncClient:
     return httpx.AsyncClient(
         headers={"User-Agent": USER_AGENT},
-        timeout=httpx.Timeout(30.0, connect=10.0),  # 10 s to connect, 30 s of silence at most
+        timeout=httpx.Timeout(30.0, connect=10.0),
         limits=httpx.Limits(max_connections=max_concurrency),
         follow_redirects=True,
     )
 
 
-async def _download(client: httpx.AsyncClient, src: Source, root: Path, raw_dir: Path) -> dict:
-    """One attempt. Streams to <name>.part, renames when complete, returns the manifest fields."""
+async def _download(
+    client: httpx.AsyncClient,
+    src: Source,
+    root: Path,
+    raw_dir: Path,
+) -> dict:
+    """Download and validate one source before publishing it to the corpus."""
+
     async with client.stream("GET", src.url) as response:
         if response.status_code != 200:
             raise DownloadError(
@@ -233,28 +247,62 @@ async def _download(client: httpx.AsyncClient, src: Source, root: Path, raw_dir:
                 code=response.status_code,
                 retry_after=retry_after_seconds(response.headers.get("Retry-After")),
             )
+
         content_type = response.headers.get("Content-Type", "")
+        media_type = content_type.split(";")[0].strip().lower()
+
         name = file_stem(src.url) + pick_ext(src.url, content_type)
         target = raw_dir / slug(src.source) / name
         target.parent.mkdir(parents=True, exist_ok=True)
+
         part = target.with_name(name + ".part")
-        digest, size = hashlib.sha256(), 0
+
+        digest = hashlib.sha256()
+        size = 0
+        prefix = bytearray()
+
         try:
-            with part.open("wb") as handle:  # small blocking writes are fine at this scale
+            with part.open("wb") as handle:
                 async for chunk in response.aiter_bytes():
                     size += len(chunk)
+
                     if size > MAX_BYTES:
                         raise DownloadError(f"larger than {MAX_BYTES // 2**20} MB")
+
+                    if len(prefix) < 4096:
+                        prefix.extend(chunk[: 4096 - len(prefix)])
+
                     digest.update(chunk)
                     handle.write(chunk)
-            part.replace(target)  # atomic: the final name appears only when the file is whole
+
+            # Validate PDF files using their file signature.
+            if media_type == "application/pdf" or target.suffix.lower() == ".pdf":
+                if not prefix.startswith(b"%PDF-"):
+                    raise DownloadError("invalid PDF: missing PDF signature")
+
+            # Reject the known invalid Passport Seva SPA shell.
+            elif media_type in {"text/html", "application/xhtml+xml"}:
+                shell_hash = (
+                    "e58045d7eeefaaef"  # pragma: allowlist secret
+                    "abd44b3021d782ee"  # pragma: allowlist secret
+                    "7bc2c2c305412697"  # pragma: allowlist secret
+                    "77db7835db2f1"  # pragma: allowlist secret
+                )
+                if digest.hexdigest() == shell_hash:
+                    raise DownloadError("invalid HTML: known Passport Seva SPA shell")
+
+            # Publish only after validation succeeds.
+            part.replace(target)
+
         finally:
+            # Remove incomplete or rejected downloads.
             part.unlink(missing_ok=True)
+
     return {
         "path": target.relative_to(root).as_posix(),
         "bytes": size,
         "sha256": digest.hexdigest(),
-        "content_type": content_type.split(";")[0].strip(),
+        "content_type": media_type,
         "http_status": 200,
     }
 
@@ -282,33 +330,40 @@ async def fetch_one(
     allowed, crawl_delay = await robots.check(src.url)
     if not allowed:
         return record | {"status": "blocked", "error": "robots.txt", "fetched_at": now_iso()}
+
     host = urlsplit(src.url).netloc
     error, code, attempt = "", None, 0
+
     for attempt in range(1, max_attempts + 1):
         wait = backoff_delay(attempt - 1)
-        async with slots:  # at most N downloads at the same time
+        async with slots:
             await gate.wait(host, crawl_delay)
             try:
                 async with asyncio.timeout(ATTEMPT_TIMEOUT):
                     fields = await _download(client, src, root, raw_dir)
                 done = {"status": "downloaded", "attempts": attempt, "fetched_at": now_iso()}
                 return record | fields | done
+
             except DownloadError as exc:
                 error, code = str(exc), exc.code
                 if code not in RETRYABLE:
-                    break  # 403, 404, too large: trying again will not help
+                    break
                 if exc.retry_after is not None:
                     if exc.retry_after > MAX_WAIT:
                         error = f"{error}: asked to wait {exc.retry_after:.0f} s, run again later"
                         break
-                    wait = max(wait, exc.retry_after)  # the server's wish is the minimum
-            except (httpx.TransportError, TimeoutError) as exc:  # timeout, DNS, reset
+                    wait = max(wait, exc.retry_after)
+
+            except (httpx.TransportError, TimeoutError) as exc:
                 error, code = type(exc).__name__, None
-            except httpx.HTTPError as exc:  # e.g. too many redirects: not worth retrying
+
+            except httpx.HTTPError as exc:
                 error, code = type(exc).__name__, None
                 break
+
         if attempt < max_attempts:
-            await sleep(min(wait, MAX_WAIT))  # outside the slot: others keep working
+            await sleep(min(wait, MAX_WAIT))
+
     failed = {"status": "failed", "http_status": code, "error": error, "attempts": attempt}
     return record | failed | {"fetched_at": now_iso()}
 
@@ -329,11 +384,13 @@ async def fetch_all(
     manifest = Manifest(root / "data" / "manifest.jsonl")
     todo = [src for src in sources if not manifest.done(src.url, root)]
     counts = {"downloaded": 0, "skipped": len(sources) - len(todo), "blocked": 0, "failed": 0}
+
     own_client = client is None
     client = client or make_client(max_concurrency)
     robots = Robots(client)
     gate = HostGate(per_host_delay, sleep)
     slots = asyncio.Semaphore(max_concurrency)
+
     try:
         tasks = [
             asyncio.create_task(
@@ -351,6 +408,7 @@ async def fetch_all(
             )
             for src in todo
         ]
+
         for finished in asyncio.as_completed(tasks):
             record = await finished
             counts[record["status"]] += 1
@@ -360,10 +418,12 @@ async def fetch_all(
                 record.get("error"),
             )
             if record["status"] == "downloaded" or not same_problem:
-                manifest.add(record)  # written at once: a kill loses only the files in flight
+                manifest.add(record)
             if on_result:
                 on_result(record)
+
     finally:
         if own_client:
             await client.aclose()
+
     return counts

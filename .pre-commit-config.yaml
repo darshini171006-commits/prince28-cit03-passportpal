@@ -10,7 +10,7 @@ repos:
       - id: check-added-large-files
         args: ["--maxkb=500"]
         # Allow only the five reviewed large dataset files.
-        exclude: ^(data/manifest\.jsonl|data/raw/passportindia/(steps-to-apply-for-passport-services-f9aff960\.pdf|steps-to-submit-an-application-at-psk-179ee910\.pdf|applicationforminstructionbooklet-v3-0-470b5b24\.pdf)|data/raw/mea/passport1980-4547326d\.pdf|data/raw/fastapi/sql-databases-5b402114\.html)$
+        exclude: ^(data/manifest\.jsonl|data/raw/passportindia/(steps-to-apply-for-passport-services-f9aff960\.pdf|steps-to-submit-an-application-at-psk-179ee910\.pdf|applicationforminstructionbooklet-v3-0-470b5b24\.pdf|gsr-516-dtd-20-06-2026-413b9ef5\.pdf)|data/raw/mea/passport1980-4547326d\.pdf|data/raw/fastapi/sql-databases-5b402114\.html)$
       - id: detect-private-key
 
   - repo: https://github.com/astral-sh/ruff-pre-commit

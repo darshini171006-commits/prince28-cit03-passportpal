@@ -192,7 +192,7 @@ def capacity_block(done: list[dict], args: argparse.Namespace, today: str) -> st
             f"| Characters of text | {chars:,} |",
             f"| Estimated tokens (characters / {CHARS_PER_TOKEN}) | {tokens:,.0f} |",
             f"| Tokens per page | {tokens / pages:,.0f} |",
-            f"| PDFs with almost no text (scanned? OCR is Day 7) | {scanned} |",
+            f"| PDFs with very low extracted text (OCR quality review needed) | {scanned} |",
             f"| Files not measured (zip, xlsx, unreadable) | {skipped} |",
             "",
             f"## Estimate for the full corpus (target: {target})",

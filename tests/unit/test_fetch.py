@@ -230,3 +230,58 @@ def test_a_source_without_a_licence_is_refused(tmp_path):
     path.write_text("url,source,licence,title\nhttps://example.org/a.pdf,example,,\n")
     with pytest.raises(ValueError, match="licence"):
         fetch.read_sources(path)
+
+
+async def test_pdf_url_returning_html_is_rejected(tmp_path):
+    source = Source(
+        f"{SITE}/passport-rules.pdf",
+        "Example Docs",
+        "CC BY 4.0",
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(
+            200,
+            content=b"<html><body>This is not a PDF</body></html>",
+            headers={"Content-Type": "text/html"},
+        )
+
+    async def no_sleep(seconds: float) -> None:
+        return None
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        counts = await fetch_all([source], root=tmp_path, client=client, sleep=no_sleep)
+
+    assert counts["failed"] == 1
+    assert raw_files(tmp_path) == []
+
+
+async def test_valid_pdf_signature_is_accepted(tmp_path):
+    source = Source(
+        f"{SITE}/passport-rules.pdf",
+        "Example Docs",
+        "CC BY 4.0",
+    )
+    pdf_content = b"%PDF-1.7\nA minimal PDF test fixture"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(
+            200,
+            content=pdf_content,
+            headers={"Content-Type": "application/pdf"},
+        )
+
+    async def no_sleep(seconds: float) -> None:
+        return None
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        counts = await fetch_all([source], root=tmp_path, client=client, sleep=no_sleep)
+
+    assert counts["downloaded"] == 1
+    saved_files = raw_files(tmp_path)
+    assert len(saved_files) == 1
+    assert saved_files[0].read_bytes() == pdf_content
