@@ -241,6 +241,22 @@ uv run pytest -q tests/unit/test_extract.py
 
 Result: **5 passed**.
 
+### Live extraction execution
+
+- Function: `extract_fields()`
+- Prompt: `prompts/extract_v1.md`
+- Provider: Configured LLM gateway (Gemini/Groq provider configuration).
+- Input: A sample describing a new passport application, Aadhaar card, Annexure E, a Rs. 1500 fee, and the requirement for the applicant to attend the appointment.
+- Result: **Successful** — the live extraction function returned all five fields and the validation assertions passed.
+- Extracted fields:
+  - `case_type`: `new passport`
+  - `document`: `Aadhaar card`
+  - `annexure`: `E`
+  - `fee`: `Rs. 1500`
+  - `condition`: `applicant must be present at the appointment`
+
+
+
 ### Overall non-integration tests
 
 Original recorded result:
