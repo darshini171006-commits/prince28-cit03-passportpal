@@ -255,8 +255,6 @@ Result: **5 passed**.
   - `fee`: `Rs. 1500`
   - `condition`: `applicant must be present at the appointment`
 
-
-
 ### Overall non-integration tests
 
 Original recorded result:
@@ -305,6 +303,10 @@ The PostgreSQL test database was configured and all integration tests passed.
 uv run python scripts/ingest_report.py
 ```
 
+### Earlier ingestion report snapshot
+
+The following values are from the earlier report generated on November 30, 2026. They are retained as historical report results and are not the results of the December 21 recovery test.
+
 - Documents in the database: **6**.
 - Pages: **94**.
 - Estimated text tokens: **32,196** (characters divided by 4).
@@ -323,17 +325,81 @@ uv run python scripts/ingest_report.py
 - `INGEST_RPM = 12`.
 - `INGEST_CONCURRENCY = 1`.
 
-### Kill test
+### Verified local ingestion and worker recovery test — December 21, 2026
 
-The 20-item worker kill/restart recovery test is **not yet verified**.
+**Test environment**
 
-- Queued: 20. At the kill: queued PENDING, running PENDING, done PENDING, failed PENDING.
-- After the new worker: done PENDING + skipped PENDING + failed PENDING = PENDING (must be 20).
-- Documents in the database: PENDING, different IDs: PENDING (must be equal).
-- The interrupted items came back after PENDING seconds. Why that long: PENDING.
-- Why nothing was doubled (one sentence, in my own words): PENDING.
+- Docker Compose local environment.
+- PostgreSQL 17 with pgvector.
+- Redis 7.
+- ARQ worker.
+- Seven downloaded official documents from the manifest.
 
-Earlier worker kill/restart activity was performed, but it did not establish the complete 20-item recovery test.
+**Test job**
+
+- Job ID: `2942270b2cd946f7846156573049632b`
+- Documents requested: **7**
+- Final job status: **finished**
+- Total processing time: **681.7 seconds**
+- Total pages processed: **124**
+
+**Final item-level results**
+
+| Item | Status | Attempts | Pages |
+|---:|---|---:|---:|
+| 1 | Done | 1 | 11 |
+| 2 | Done | 1 | 21 |
+| 3 | Done | 1 | 17 |
+| 4 | Done | 2 | 28 |
+| 5 | Done | 1 | 29 |
+| 6 | Done | 1 | 14 |
+| 7 | Done | 1 | 4 |
+| **Total** | **7 done** | | **124** |
+
+**Final job counts**
+
+| Metric | Result |
+|---|---:|
+| Requested | 7 |
+| Queued | 0 |
+| Running | 0 |
+| Done | 7 |
+| Skipped | 0 |
+| Failed | 0 |
+| Dead-letter items | 0 |
+| Pages | 124 |
+
+### Kill and recovery test
+
+The local seven-document worker kill/restart test was performed and verified successfully.
+
+1. Started ingestion for seven downloaded documents.
+2. The worker was forcefully terminated while item 4 was being processed.
+3. Restarted the worker container.
+4. The other six documents completed.
+5. Item 4 was recovered and retried on its second attempt.
+6. The worker completed item 4 successfully.
+7. The ingestion API returned `status: finished`.
+8. Final database verification showed all seven items as `done`.
+
+**Recovery evidence**
+
+- Item 4 final status: `done`.
+- Item 4 attempts: `2`.
+- Item 4 pages: `28`.
+- Worker log: `item 4 done`.
+- Final job counts: 7 done, 0 running, 0 failed.
+- Dead-letter list: empty.
+
+**Why did item 4 take longer?**
+
+The interrupted job had to be recovered and retried after the worker restart. The retry was delayed while the worker recovery and queue state were being resolved. The second attempt subsequently completed successfully.
+
+**Why nothing was doubled**
+
+The ingestion pipeline uses document content hashes and document identity checks to identify existing documents before saving them again. The recovery test completed with all seven items done. A separate database uniqueness/count check is still needed to record definitive duplicate-handling evidence.
+
+**Important scope note:** This test verified recovery of one interrupted item in a seven-document ingestion job. It does not establish completion of a separate 20-item kill/restart test.
 
 ### Dead-letter list
 
@@ -342,7 +408,9 @@ Earlier worker kill/restart activity was performed, but it did not establish the
 | Extract | 3 | Recorded extraction failures for investigation |
 | Gave up | 2 | Recorded items that reached the retry limit |
 | Parse | 1 | Recorded the parsing failure |
-| **Total** | **6** | **Dead-letter items reported by the ingestion report** |
+| **Total** | **6** | **Dead-letter items reported by the earlier ingestion report** |
+
+The December 21 local recovery test ended with an empty dead-letter list for its seven requested items. The earlier six-item dead-letter report is a separate historical result.
 
 ### Live ingestion
 
@@ -358,6 +426,22 @@ Earlier worker kill/restart activity was performed, but it did not establish the
 
 - `docs/CAPACITY.md` said: PENDING pages, PENDING tokens.
 - `docs/INGEST_REPORT.md` records the actual ingestion report.
+
+### Day 10 completion checklist
+
+- [x] Local Docker Compose services started successfully.
+- [x] Seven downloaded official documents submitted for ingestion.
+- [x] All seven ingestion items completed.
+- [x] Verified 124 total pages.
+- [x] Worker termination and restart performed.
+- [x] Interrupted item 4 recovered and completed on attempt 2.
+- [x] Final API status verified as `finished`.
+- [x] Final counts verified: 7 done, 0 failed, 0 running.
+- [x] Final dead-letter list verified as empty.
+- [ ] Verify duplicate-document handling with database counts or a repeat-ingestion test.
+- [ ] Verify remaining Day 10 requirements, including any required 20-item recovery test.
+- [ ] Verify live ingestion and production database readiness.
+- [ ] Commit and push the final Day 10 documentation and code changes.
 
 ---
 
@@ -420,6 +504,7 @@ structure
       1000+                                0
 ```
 <!-- chunks:end -->
+
 ### Spot checks (5 per strategy, seed 11)
 
 Commands:
@@ -485,6 +570,8 @@ I reran both chunking strategies with five samples and seed 11. I saved the outp
 
 **Status:** Both chunking strategies generated successfully. Statistics were recorded, and five samples per strategy were inspected. Reproducible spot-check evidence is saved. Further retrieval-quality evaluation remains necessary.
 
+---
+
 ## D12 · Embedding models compared
 
 <!-- embeddings:start -->
@@ -516,3 +603,5 @@ Rank of the first right chunk for every question (- = not in the top 20):
 - Best score of my unanswerable question 6: ___ . Lowest best score of an answerable one: ___
 
 ### One thing that went wrong today, and how I fixed it
+
+PENDING — record the actual D12 issue and fix.
