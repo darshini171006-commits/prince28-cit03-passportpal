@@ -169,82 +169,156 @@ def to_blocks(pages: Pages) -> list[Block]:
     return blocks
 
 
+
 def split_long(text: str, max_tokens: int) -> list[str]:
-    """A paragraph that is too long: pack whole sentences, and cut a giant sentence by words."""
-    limit, parts, current = max_tokens * CHARS, [], ""
+    """Split long text into pieces that respect the character-based token limit."""
+    limit = max_tokens * CHARS
+    parts: list[str] = []
+    current = ""
+
     for sentence in SENTENCE_END.split(text):
-        while len(sentence) > limit:  # one "sentence" longer than a chunk: cut at a space
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+
+        while len(sentence) > limit:
             cut = sentence.rfind(" ", limit // 2, limit)
             cut = cut if cut > 0 else limit
+
             if current:
                 parts.append(current)
                 current = ""
+
             parts.append(sentence[:cut].strip())
             sentence = sentence[cut:].strip()
-        if current and len(current) + 1 + len(sentence) > limit:
+
+        candidate = f"{current} {sentence}".strip()
+
+        if current and len(candidate) > limit:
             parts.append(current)
             current = sentence
         else:
-            current = f"{current} {sentence}".strip()
-    return parts + ([current] if current else [])
+            current = candidate
+
+    if current:
+        parts.append(current)
+
+    return parts
+
 
 
 def split_rows(block: Block, max_tokens: int) -> list[str]:
-    """A long list, or a huge table or code block: cut between lines; a table keeps its header."""
+    """Split long lists and tables without exceeding the child chunk limit."""
     lines = block.text.split("\n")
     is_table = block.kind == "table" and len(lines) > 2
+
     head = lines[:2] if is_table else []
     rows = lines[2:] if head else lines
-    parts, current = [], list(head)
+
+    parts: list[str] = []
+    current = list(head)
+    max_chars = max_tokens * CHARS
+
     for row in rows:
-        if len(current) > len(head) and tokens("\n".join([*current, row])) > max_tokens:
-            parts.append("\n".join(current))
-            current = list(head)
+        candidate = "\n".join([*current, row])
+
+        if len(candidate) > max_chars:
+            if len(current) > len(head):
+                parts.append("\n".join(current))
+                current = list(head)
+
+            candidate = "\n".join([*current, row])
+
+            if len(candidate) > max_chars:
+                header = "\n".join(head)
+                available = max_chars - len(header) - (1 if head else 0)
+                available = max(1, available)
+
+                for piece in split_long(row, max(1, available // CHARS)):
+                    parts.append(
+                        "\n".join([*head, piece]) if head else piece
+                    )
+                continue
+
         current.append(row)
-    return parts + (["\n".join(current)] if len(current) > len(head) else [])
 
+    if len(current) > len(head):
+        parts.append("\n".join(current))
 
-def section_units(blocks: list[Block], max_tokens: int) -> list[tuple[str, str, int, int]]:
-    """Pack one section's blocks into (kind, text, first page, last page) units."""
-    units, run = [], []
+    return parts
+
+def merge_tiny(
+    units: list[tuple[str, str, int, int]],
+    max_tokens: int,
+) -> list[tuple[str, str, int, int]]:
+    """Merge tiny units with neighbours within a small size tolerance."""
+    merged: list[tuple[str, str, int, int]] = []
+
+    for unit in units:
+        if merged and min(tokens(unit[1]), tokens(merged[-1][1])) < MIN_TOKENS:
+            last = merged[-1]
+            combined = f"{last[1]}\n\n{unit[1]}"
+
+            if tokens(combined) <= max_tokens * 5 // 4:
+                merged.pop()
+                kind = last[0] if last[0] == unit[0] else "text"
+                unit = (kind, combined, last[2], unit[3])
+
+        merged.append(unit)
+
+    return merged
+
+def section_units(
+    blocks: list[Block], max_tokens: int
+) -> list[tuple[str, str, int, int]]:
+    """Pack one section's blocks into size-limited child chunks."""
+    units: list[tuple[str, str, int, int]] = []
+    run: list[Block] = []
+    max_chars = max_tokens * CHARS
 
     def flush() -> None:
         if run:
             kinds = {block.kind for block in run}
             kind = kinds.pop() if len(kinds) == 1 else "text"
-            units.append((kind, "\n\n".join(b.text for b in run), run[0].page_no, run[-1].page_no))
+            text = "\n\n".join(block.text for block in run)
+
+            units.append(
+                (kind, text, run[0].page_no, run[-1].page_no)
+            )
             run.clear()
 
     for block in blocks:
         size = tokens(block.text)
+
         if size > max_tokens:
             flush()
+
             if block.kind == "text":
                 parts = split_long(block.text, max_tokens)
             elif block.kind == "list" or size > max_tokens * 3:
-                parts = split_rows(block, max_tokens)  # between items or rows, never inside one
-            else:  # a table or code block: over the limit on purpose, better than half of it
+                parts = split_rows(block, max_tokens)
+            else:
+                # Preserve small structural units such as tables and code.
                 parts = [block.text]
-            units += [(block.kind, part, block.page_no, block.page_no) for part in parts]
+
+            units.extend(
+                (block.kind, part, block.page_no, block.page_no)
+                for part in parts
+            )
             continue
-        if run and sum(tokens(b.text) for b in run) + size > max_tokens:
+
+        candidate = "\n\n".join(
+            [*(item.text for item in run), block.text]
+        )
+
+        if run and len(candidate) > max_chars:
             flush()
-        run.append(block)  # a small table or code block stays with the text that introduces it
+
+        run.append(block)
+
     flush()
+
     return merge_tiny(units, max_tokens)
-
-
-def merge_tiny(units: list[tuple[str, str, int, int]], max_tokens: int) -> list[tuple]:
-    """A unit under MIN_TOKENS says little alone: join it to its neighbour when that fits."""
-    merged: list[tuple[str, str, int, int]] = []
-    for unit in units:
-        small = merged and min(tokens(unit[1]), tokens(merged[-1][1])) < MIN_TOKENS
-        if small and tokens(merged[-1][1]) + tokens(unit[1]) <= max_tokens * 5 // 4:
-            last = merged.pop()
-            kind = last[0] if last[0] == unit[0] else "text"
-            unit = (kind, f"{last[1]}\n\n{unit[1]}", last[2], unit[3])
-        merged.append(unit)
-    return merged
 
 
 def chunk_structure(pages: Pages, max_tokens: int = 400, overlap: int = 0) -> list[Piece]:

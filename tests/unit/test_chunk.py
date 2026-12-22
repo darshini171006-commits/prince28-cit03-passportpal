@@ -159,3 +159,13 @@ def test_a_long_list_is_cut_between_items_never_inside_one():
         for line in p.text.split("\n")
         if line
     )
+def test_packed_blocks_include_separator_overhead_in_token_limit():
+    first = "a" * 803
+    second = "b" * 803
+
+    pieces = children(
+        chunk_structure([(1, first + "\n\n" + second, [])], max_tokens=400)
+    )
+
+    assert len(pieces) == 2
+    assert all(piece.tokens <= 400 for piece in pieces)
