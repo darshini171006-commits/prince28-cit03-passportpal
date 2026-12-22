@@ -452,7 +452,7 @@ The December 21 local recovery test ended with an empty dead-letter list for its
 - Chunking implementation: `src/passportpal/ingest/chunk.py`
 - Chunking script: `scripts/chunk_corpus.py`
 - Statistics and spot-check script: `scripts/chunk_stats.py`
-- Statistics are recorded between `<!-- chunks:start -->` and `<!-- chunks:end -->`.
+- Statistics are recorded in the table below.
 - Strategies compared: `fixed` and `structure`.
 - Configured chunk limit: **400 tokens**.
 - Configured overlap: **60 tokens**.
@@ -460,46 +460,43 @@ The December 21 local recovery test ended with an empty dead-letter list for its
 ### Chunking statistics
 
 <!-- chunks:start -->
-| Metric | Fixed | Structure |
-|---|---:|---:|
-| Documents | 5 | 5 |
-| Chunks | 97 | 115 |
-| Parents (bigger context) | 0 | 31 |
-| Tokens in all chunks | 37,534 | 32,090 |
-| Smallest | 80 | 41 |
-| 10% are below | 393 | 82 |
-| Median | 398 | 310 |
-| 90% are below | 399 | 399 |
+| | fixed | structure |
+|---|---|---|
+| Documents | 8 | 8 |
+| Chunks | 178 | 206 |
+| Parents (bigger context) | 0 | 56 |
+| Tokens in all chunks | 68,848 | 58,914 |
+| Smallest | 17 | 17 |
+| 10% are below | 394 | 95 |
+| Median | 398 | 329 |
+| 90% are below | 399 | 397 |
 | Largest | 399 | 419 |
-| Tiny (under 20 tokens) | 0 | 0 |
-| Over the limit | 0 | 9 |
+| Tiny (under 20 tokens) | 1 | 1 |
+| Over the limit | 0 | 11 |
 | Exact duplicates | 0 | 0 |
-| Document with most chunks | Application Form Instruction Booklet (57%) | Application Form Instruction Booklet (53%) |
-| Chunks of kind `list` | 0 | 10 |
-| Chunks of kind `text` | 97 | 105 |
+| Document with most chunks | Passports Rules 1980 (42%) | Passports Rules 1980 (41%) |
+| of kind `list` | 0 | 31 |
+| of kind `text` | 178 | 175 |
 
-Chunk limit: 400 tokens.
+Chunk limit: 400 tokens. Histogram (tokens: chunks):
 
-Histogram (tokens: chunks):
-
-```text
+```
 fixed
-       0-49                                0
+       0-49                                1
       50-99                                1
-    100-199 #                              2
+    100-199 #                              4
     200-299                                1
-    300-399 ############################## 93
+    300-399 ############################## 171
     400-599                                0
     600-999                                0
       1000+                                0
-
 structure
-       0-49 ##                             3
-      50-99 #######                        11
-    100-199 ############                   20
-    200-299 ############                   20
-    300-399 ############################## 50
-    400-599 #######                        11
+       0-49 #                              5
+      50-99 #####                          17
+    100-199 #########                      31
+    200-299 ###########                    38
+    300-399 ############################## 102
+    400-599 ####                           13
     600-999                                0
       1000+                                0
 ```
