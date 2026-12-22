@@ -574,31 +574,33 @@ I reran both chunking strategies with five samples and seed 11. I saved the outp
 <!-- embeddings:start -->
 | Model @ size | Hit@5 | MRR | Vectors | MB | ms per question | Best score: answerable (median) | unanswerable (max) |
 |---|---|---|---|---|---|---|---|
-| gemini-embedding-001 @ 768 | 0% | 0.00 | 0 | 0.0 | 190 | 0.00 | 0.00 |
-| gemini-embedding-2 @ 768 | 0% | 0.00 | 0 | 0.0 | 142 | 0.00 | 0.00 |
+| gemini-embedding-001 @ 768 | 100% | 0.83 | 206 | 0.6 | 175 | 0.78 | 0.73 |
+| gemini-embedding-2 @ 768 | 100% | 0.94 | 206 | 0.6 | 143 | 0.79 | 0.75 |
 
 Rank of the first right chunk for every question (- = not in the top 20):
 
 | # | Question | gemini-embedding-001 @ 768 | gemini-embedding-2 @ 768 |
 |---|---|---|---|
-| 1 | What documents are accepted as proof of address for a fresh passport? | - | - |
-| 2 | What is Annexure F used for? | - | - |
-| 3 | What is the fee for a 36-page passport under normal and Tatkal schemes | - | - |
-| 4 | I am 23, studied till 12th, my name on my school certificate is differ | - | - |
-| 5 | Compare normal and Tatkal passport applications. | - | - |
-| 6 | What are the steps involved in submitting a fresh passport application | - | - |
-| 7 | What happens during a Passport Seva Kendra appointment? | - | - |
-| 8 | What is the difference between the Passports Act, 1967 and the Passpor | - | - |
-| 9 | What should an applicant do if their passport application is delayed? | - | - |
+| 1 | What documents are accepted as proof of address for a fresh passport? | 1 | 1 |
+| 2 | What is Annexure F used for? | 4 | 1 |
+| 3 | What is the fee for a 36-page passport under normal and Tatkal schemes | 1 | 1 |
+| 4 | I am 23, studied till 12th, my name on my school certificate is differ | 1 | 1 |
+| 5 | Compare normal and Tatkal passport applications. | 1 | 1 |
+| 6 | What are the steps involved in submitting a fresh passport application | 1 | 2 |
+| 7 | What happens during a Passport Seva Kendra appointment? | 1 | 1 |
+| 8 | What is the difference between the Passports Act, 1967 and the Passpor | 1 | 1 |
+| 9 | What should an applicant do if their passport application is delayed? | 5 | 1 |
 <!-- embeddings:end -->
 
 ### D12 · Embeddings
 
-- First full run: ___ chunk texts, ___ requests, ___ min. Second run: embedded=___ requests=___ (the cache hit)
-- I chose ______ at ___ numbers because ___ (hit@5 ___ against ___ ).
-- A question both models got wrong: "___". Why (the chunk, the question, or the model?):
-- Best score of my unanswerable question 6: ___ . Lowest best score of an answerable one: ___
-
+- First local comparison run: 1 previously missing chunk text for `gemini-embedding-001` and 206 chunk texts for `gemini-embedding-2`. With a batch size of 16, this is approximately 1 and 13 corpus requests respectively, excluding retries. The exact elapsed time was not recorded.
+- Second run: embedded=0 for both models. This confirms that the embedding cache works.
+- I chose **gemini-embedding-2 at 768 dimensions** because it achieved a higher MRR of 0.94 compared with 0.83 for gemini-embedding-001. Both models achieved 100% Hit@5.
+- No answerable question was completely missed by both models in the top five. However, both models struggled to distinguish the unanswerable police-verification question from answerable questions.
+- Best score for unanswerable question 6: 0.73 for gemini-embedding-001 and 0.75 for gemini-embedding-2. The lowest best score among answerable questions was 0.680 for gemini-embedding-001.
 ### One thing that went wrong today, and how I fixed it
 
-PENDING — record the actual D12 issue and fix.
+The initial embedding comparison used the Neon database instead of the local Docker database. This meant the comparison did not reflect the local corpus used by the application.
+
+I temporarily overrode DATABASE_URL in PowerShell to point to the local Docker database without modifying the .env file. I reran the comparison for both models, verified that each had 206 cached vectors, and ran the comparison again. Both models embedded zero new chunks on the second run, confirming successful caching.
