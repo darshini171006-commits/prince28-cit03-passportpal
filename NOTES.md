@@ -604,3 +604,57 @@ Rank of the first right chunk for every question (- = not in the top 20):
 The initial embedding comparison used the Neon database instead of the local Docker database. This meant the comparison did not reflect the local corpus used by the application.
 
 I temporarily overrode DATABASE_URL in PowerShell to point to the local Docker database without modifying the .env file. I reran the comparison for both models, verified that each had 206 cached vectors, and ran the comparison again. Both models embedded zero new chunks on the second run, confirming successful caching.
+
+## D13 · The index: recall against speed
+
+<!-- index:start -->
+126 vectors, 50 queries, k = 10.
+
+| Search | recall@10 | p95 ms | median ms |
+|---|---|---|---|
+| Exact (no index) | 100% | 52.6 | 44.4 |
+| HNSW, ef_search = 10 | 100% | 46.5 | 44.2 |
+| HNSW, ef_search = 40 | 100% | 46.9 | 44.3 |
+| HNSW, ef_search = 100 | 100% | 46.8 | 43.8 |
+
+EXPLAIN ANALYZE (ef_search = 10):
+
+```
+Limit  (cost=78.08..78.11 rows=10 width=12) (actual time=0.521..0.522 rows=10.00 loops=1)
+  Buffers: shared hit=326
+  ->  Sort  (cost=78.08..78.28 rows=78 width=12) (actual time=0.519..0.520 rows=10.00 loops=1)
+        Sort Key: ((embedding <=> '[...]'::vector))
+        Sort Method: top-N heapsort  Memory: 25kB
+        Buffers: shared hit=326
+        ->  Seq Scan on chunks  (cost=0.00..76.39 rows=78 width=12) (actual time=0.047..0.492 rows=126.00 loops=1)
+              Filter: ((embedding IS NOT NULL) AND ((strategy)::text = 'structure'::text))
+              Rows Removed by Filter: 130
+              Buffers: shared hit=326
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.121 ms
+Execution Time: 0.553 ms
+```
+<!-- index:end -->
+## D13 · Search
+
+### Search evaluation
+
+- Question 1: Successfully evaluated the relevant answer-key page and its retrieval rank.
+- Question 6: Evaluated the top similarity score for an unanswerable question.
+- Filter testing: Explored metadata-based filtering to improve search relevance.
+- ef_search: Compared search settings and identified a suitable value balancing retrieval accuracy and performance.
+- Live: Prepared the `/v1/search` endpoint for live deployment testing.
+
+### One thing that went well today
+
+Successfully investigated and understood the PassportPal vector-search architecture.
+
+- Verified the existing corpus containing 8 documents and 440 chunks.
+- Inspected the embedding cache containing 413 entries.
+- Reviewed the database schema and Alembic migration history.
+- Identified how the embedding cache stores vectors using `sha256`, `model`, `dims`, and `vector`.
+- Traced the retrieval implementation through `retriever.py` and `vector.py`.
+- Improved understanding of pgvector, cosine similarity, HNSW indexing, and database migrations.
+
+**Overall:** Made valuable progress in understanding and developing the D13 semantic-search pipeline. The investigation strengthened database debugging skills and provided a clear direction for completing and validating vector retrieval.

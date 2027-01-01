@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import logging
 import secrets
 from collections.abc import AsyncIterator
 from typing import Annotated
@@ -15,10 +14,10 @@ from passportpal.config import Settings
 from passportpal.db.ingest_jobs import IngestRepository
 from passportpal.db.llm_calls import UsageRepository
 from passportpal.db.repository import DocumentRepository
+from passportpal.ingest.embed import Embedder
 from passportpal.llm.gateway import LLMGateway
+from passportpal.retrieval.retriever import Retriever
 from passportpal.workers.queue import Queue
-
-logger = logging.getLogger("passportpal")
 
 
 def get_app_settings(request: Request) -> Settings:
@@ -39,13 +38,9 @@ async def check_db(request: Request) -> bool:
     """Can we run SELECT 1 within 2 seconds?"""
     try:
         async with request.app.state.engine.connect() as conn:
-            await asyncio.wait_for(
-                conn.execute(text("SELECT 1")),
-                timeout=2,
-            )
+            await asyncio.wait_for(conn.execute(text("SELECT 1")), timeout=2)
         return True
     except Exception:
-        logger.exception("Database readiness check failed")
         return False
 
 
@@ -101,7 +96,25 @@ def require_admin(request: Request, x_admin_token: Annotated[str, Header()] = ""
         raise HTTPException(status_code=401, detail="Missing or wrong X-Admin-Token header.")
 
 
+def get_embedder(request: Request) -> Embedder:
+    embedder = request.app.state.embedder
+    if embedder is None:
+        detail = "No embedding model is configured: set GEMINI_API_KEY."
+        raise HTTPException(status_code=503, detail=detail)
+    return embedder
+
+
+async def get_retriever(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    embedder: Annotated[Embedder, Depends(get_embedder)],
+) -> Retriever:
+    state = request.app.state
+    return Retriever(session, embedder, state.settings, state.query_vectors)
+
+
 SettingsDep = Annotated[Settings, Depends(get_app_settings)]
+RetrieverDep = Annotated[Retriever, Depends(get_retriever)]
 IngestRepoDep = Annotated[IngestRepository, Depends(get_ingest_repo)]
 QueueDep = Annotated[Queue, Depends(get_queue)]
 ManifestDep = Annotated[list[dict], Depends(get_manifest)]
