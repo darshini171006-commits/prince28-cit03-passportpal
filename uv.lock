@@ -1186,6 +1186,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
     { name = "pdf2image" },
+    { name = "pgvector" },
     { name = "pillow" },
     { name = "protego" },
     { name = "psycopg", extra = ["binary"] },
@@ -1217,6 +1218,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.163.1" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "pdf2image", specifier = ">=1.17.0" },
+    { name = "pgvector", specifier = ">=0.5.1" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "protego", specifier = ">=0.7.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
@@ -1250,6 +1252,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/a0/8e/d9244ea63c6d339e6d9b8d742d2d9e74374e5e38f4637634917658fd01ac/pdf2image-1.17.1.tar.gz", hash = "sha256:8b78401a5536f794da666a1f4002befc2d5898bd4c14b819a05cca16865425c8", size = 13065, upload-time = "2026-11-26T18:48:48.564Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2d/ef/04d01506cacea8e43891fe6d5f2ebe85336c5b56950cf1c2635ac836523b/pdf2image-1.17.1-py3-none-any.whl", hash = "sha256:d6afb16cf8558f494ec92142ab6ca03dff4f646faca5d7951af3412aa5c731f8", size = 11795, upload-time = "2026-11-26T18:48:47.645Z" },
+]
+
+[[package]]
+name = "pgvector"
+version = "0.5.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f8/23/96aa38899fbf8e103766db608d6e42acac269a96e08f3003fe9da3396fed/pgvector-0.5.1.tar.gz", hash = "sha256:94998a54b801b1075d623b8fa677fcb8210a7977b88f8e2203ab115c155af2e4", size = 35714, upload-time = "2026-10-09T01:50:22.779Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a2/8d/a9c2a531da0ebb54b4a7174450e8534a39db112a141ae3a437de28420111/pgvector-0.5.1-py3-none-any.whl", hash = "sha256:ec5bcd5ffaefe6ecb2dcc9564ca921d284564b969183bc837a144604773af8ea", size = 31056, upload-time = "2026-10-09T01:50:21.614Z" },
 ]
 
 [[package]]
